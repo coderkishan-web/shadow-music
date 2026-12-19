@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Wave Music</title>
+<meta name="theme-color" content="#090814">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="app">
+  <main id="main"></main>
+  <div id="mini">
+    <div class="row" id="miniOpen" role="button" tabindex="0" aria-label="Open now playing"><div class="art" id="mArt"></div><div class="t"><b id="mT"></b><small id="mA"></small></div></div>
+    <button class="ib" id="mEq" aria-label="Equalizer"></button>
+    <button class="ib" id="mQueue" aria-label="Queue"></button>
+    <button class="ib" id="mFav" aria-label="Like"></button>
+    <button class="ib" id="mPlay" aria-label="Play or pause" style="color:var(--text)"></button>
+    <div class="bar"><i id="mBar"></i></div>
+  </div>
+  <nav id="nav"></nav>
+</div>
+
+<section id="full" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Now playing">
+  <div class="top" style="margin-bottom:8px"><button class="ib" id="close" aria-label="Close"></button><small class="sub" id="fCtx">Now playing</small><button class="ib" id="fMore" aria-label="More"></button></div>
+  <div class="art" id="fArt"></div>
+  <div class="meta"><div style="min-width:0;flex:1"><h3 id="fT"></h3><div class="sub" id="fA"></div></div><button class="ib" id="fDl" aria-label="Download MP3"></button><button class="ib" id="fFav" aria-label="Like"></button></div>
+  <input type="range" id="seek" min="0" max="100" step="0.1" value="0" aria-label="Seek"><div class="times"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  <div class="ctl"><button class="ib" id="shuf" aria-label="Shuffle"></button><button class="ib" id="prev" aria-label="Previous"></button><button class="big" id="fPlay" aria-label="Play or pause"></button><button class="ib" id="next" aria-label="Next"></button><button class="ib" id="rep" aria-label="Repeat"></button></div>
+  <div class="fTools">
+    <button class="chip" id="eqBtn" aria-label="Equalizer">Equalizer</button>
+    <button class="chip" id="spdBtn" aria-label="Playback speed">1× Speed</button>
+    <button class="chip" id="slpBtn" aria-label="Sleep timer">Sleep</button>
+    <div class="volWrap"><button class="ib" id="muteBtn" aria-label="Mute" style="min-width:36px;min-height:36px"></button><input type="range" id="vol" min="0" max="1" step="0.02" value="1" aria-label="Volume"></div>
+    <button class="ib" id="fQueue" aria-label="Queue"></button>
+  </div>
+</section>
+
+<div id="sheet" role="dialog" aria-modal="true" aria-hidden="true"><div class="box" id="sheetIn"></div></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="pick" accept="audio/*" multiple hidden>
+<script src="js/app.js"></script>
+</body>
+</html>
