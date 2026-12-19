@@ -184,18 +184,19 @@ e.target.value='';updateStorage();toast(n+' song'+(n>1?'s':'')+' saved offline')
 
 // Playback controls
 function playList(ids,i){queue=ids.slice();qi=i;load(true)}
-async function load(go){
+function load(go){
   initAudio();
   const s=by(queue[qi]);if(!s)return;
   cur=s;
   if(!recents.includes(s.id)||recents[0]!==s.id){recents=[s.id,...recents.filter(x=>x!==s.id)].slice(0,24);save()}
-  if(au.src&&au.src.startsWith('blob:'))URL.revokeObjectURL(au.src);
+  const oldSrc=au.src;
   if(s.blob){
     const b=s.blob.type&&s.blob.type.startsWith('audio/')?s.blob:new Blob([s.blob],{type:'audio/mpeg'});
     au.src=URL.createObjectURL(b);
   }else if(s.url){
     au.src=s.url;
   }else return toast('Song unavailable offline');
+  if(oldSrc&&oldSrc.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(oldSrc),1000);
   au.playbackRate=speed;
   if(go)au.play().catch(err=>{
     if(err&&err.name==='AbortError')return;
@@ -204,11 +205,17 @@ async function load(go){
   });
   meta();ui();render(true);
 }
-function next(auto){if(!queue.length)return;if(auto&&sleepMode==='end'){sleepMode=0;updateSleepBtn();au.pause();return toast('Sleep timer ended')}
-if(auto&&rep===2){au.currentTime=0;au.play();return}
-if(shuffle&&queue.length>1){let n;do n=Math.floor(Math.random()*queue.length);while(n===qi);qi=n}
-else if(qi+1<queue.length)qi++;else if(rep===1||!auto)qi=0;else{au.pause();return}load(true)}
-function prev(){if(au.currentTime>3)au.currentTime=0;else if(queue.length){qi=(qi-1+queue.length)%queue.length;load(true)}}
+function next(auto){
+  if(!queue.length)return;
+  if(auto&&sleepMode==='end'){sleepMode=0;updateSleepBtn();au.pause();return toast('Sleep timer ended')}
+  if(auto&&rep===2){au.currentTime=0;au.play().catch(()=>{});return}
+  if(queue.length===1&&songs.length>1){const all=sortedIds(),idx=all.indexOf(queue[0]);queue=all;qi=idx>=0?idx:0}
+  if(shuffle&&queue.length>1){let n;do n=Math.floor(Math.random()*queue.length);while(n===qi);qi=n}
+  else if(qi+1<queue.length)qi++;
+  else if(rep===1||!auto||auto)qi=0;
+  load(true);
+}
+function prev(){if(!queue.length)return;if(au.currentTime>3){au.currentTime=0;return}if(queue.length===1&&songs.length>1){const all=sortedIds(),idx=all.indexOf(queue[0]);queue=all;qi=idx>=0?idx:0}qi=(qi-1+queue.length)%queue.length;load(true)}
 au.onended=()=>next(true);au.onplay=au.onpause=()=>ui();
 au.onwaiting=()=>{if(cur&&!cur.blob)toast('Buffering...')};
 au.onplaying=()=>ui();
@@ -230,9 +237,10 @@ function ui(){
   $('#spdBtn').textContent=speed+'× Speed';$('#spdBtn').classList.toggle('on',speed!==1);
   $('#eqBtn').textContent=eq.preset==='Flat'?'Equalizer':eq.preset;$('#eqBtn').classList.toggle('on',eq.preset!=='Flat');
   $('#muteBtn').innerHTML=ic(au.muted||au.volume===0?'mute':'vol');
+  if('mediaSession' in navigator)try{navigator.mediaSession.playbackState=pl?'playing':'paused'}catch{}
 }
 function meta(){if(!('mediaSession' in navigator))return;navigator.mediaSession.metadata=new MediaMetadata({title:cur.title,artist:cur.artist,album:'Wave Music',artwork:[{src:'icon-512.png',sizes:'512x512',type:'image/png'}]});
-const h={play:()=>au.play(),pause:()=>au.pause(),nexttrack:()=>next(),previoustrack:prev,seekto:e=>au.currentTime=e.seekTime};for(const k in h)try{navigator.mediaSession.setActionHandler(k,h[k])}catch{}}
+const h={play:()=>au.play().catch(()=>{}),pause:()=>au.pause(),nexttrack:()=>next(false),previoustrack:()=>prev(),seekto:e=>{if(isFinite(e.seekTime))au.currentTime=e.seekTime}};for(const k in h)try{navigator.mediaSession.setActionHandler(k,h[k])}catch{}}
 
 // Queue drawer & menus
 function openQueue(){
@@ -341,7 +349,7 @@ $('#main').onclick=e=>{
   if(e.target.closest('#eqTop'))return openEq();
   const so=e.target.closest('[data-sort]');if(so){sortBy=so.dataset.sort;return render(true)}
   const lt=e.target.closest('[data-lt]');if(lt){libTab=lt.dataset.lt;return render(true)}
-  const po=e.target.closest('[data-playone]');if(po){const id=po.dataset.playone;return playList([id],0)}
+  const po=e.target.closest('[data-playone]');if(po){const id=po.dataset.playone,all=sortedIds(),idx=all.indexOf(id);return playList(all,idx>=0?idx:0)}
   const dl=e.target.closest('.dl');if(dl)return downloadSong(dl.dataset.id);
   const mo=e.target.closest('.more');if(mo)return songMenu(mo.dataset.id);
   const r=e.target.closest('.row');if(r)return playList(ctx,+r.dataset.i);
