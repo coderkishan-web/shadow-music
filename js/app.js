@@ -147,7 +147,7 @@ async function loadCatalog(){
 async function cacheSong(s){
   if(s.blob||!s.url)return s;
   const r=await fetch(s.url);if(!r.ok)throw 0;
-  const blob=await r.blob(),dur=await probeDur(blob);
+  const raw=await r.blob(),blob=raw.type&&raw.type.startsWith('audio/')?raw:new Blob([raw],{type:'audio/mpeg'}),dur=await probeDur(blob);
   s.blob=blob;s.dur=dur||s.dur;s.added=Date.now();
   await tx('songs','readwrite',o=>o.put({id:s.id,title:s.title,artist:s.artist,dur:s.dur,url:s.url,blob:s.blob,added:s.added}));
   return s;
@@ -157,13 +157,15 @@ async function saveAllOffline(){
   if(syncing)return;
   const todo=songs.filter(s=>!s.blob&&s.url);
   if(!todo.length)return toast('All songs already saved offline');
-  syncing=true;let done=0;
+  syncing=true;let idx=0,saved=0;
   for(const s of todo){
-    syncPct=`${++done}/${todo.length}`;
-    if(done===1||done%5===0)render(true);
-    try{await cacheSong(s)}catch{}
+    syncPct=`${++idx}/${todo.length}`;
+    if(idx===1||idx%5===0)render(true);
+    try{await cacheSong(s);saved++}catch{}
   }
-  syncing=false;syncPct='';updateStorage();toast(`Saved ${done} songs offline`);render(true);
+  syncing=false;syncPct='';updateStorage();
+  toast(saved?`Saved ${saved}/${todo.length} songs offline`:'Offline save failed (check connection)');
+  render(true);
 }
 
 // Import local audio files
@@ -178,12 +180,20 @@ async function load(go){
   const s=by(queue[qi]);if(!s)return;
   cur=s;
   if(!recents.includes(s.id)||recents[0]!==s.id){recents=[s.id,...recents.filter(x=>x!==s.id)].slice(0,24);save()}
-  if(au.src.startsWith('blob:'))URL.revokeObjectURL(au.src);
-  if(s.blob){au.src=URL.createObjectURL(s.blob)}
-  else if(s.url){au.src=s.url;cacheSong(s).then(()=>render(true)).catch(()=>{})}
-  else return toast('Song unavailable offline');
+  if(au.src&&au.src.startsWith('blob:'))URL.revokeObjectURL(au.src);
+  if(s.blob){
+    const b=s.blob.type&&s.blob.type.startsWith('audio/')?s.blob:new Blob([s.blob],{type:'audio/mpeg'});
+    au.src=URL.createObjectURL(b);au.load();
+  }else if(s.url){
+    au.src=s.url;au.load();
+    cacheSong(s).then(()=>render(true)).catch(()=>{});
+  }else return toast('Song unavailable offline');
   au.playbackRate=speed;
-  if(go)au.play().catch(()=>toast('Tap play or check connection'));
+  if(go)au.play().catch(err=>{
+    if(err&&err.name==='AbortError')return;
+    if(err&&err.name==='NotAllowedError')return toast('Tap play to start');
+    toast(s.blob?'Audio error — tap play again':'Not cached offline — check connection');
+  });
   meta();ui();render(true);
 }
 function next(auto){if(!queue.length)return;if(auto&&sleepMode==='end'){sleepMode=0;updateSleepBtn();au.pause();return toast('Sleep timer ended')}
