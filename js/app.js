@@ -199,20 +199,28 @@ function load(go){
   cur=s;
   if(!recents.includes(s.id)||recents[0]!==s.id){recents=[s.id,...recents.filter(x=>x!==s.id)].slice(0,24);save()}
   const oldSrc=au.src;
+  try{au.pause()}catch{}
+  au.oncanplay=null;
   if(s.blob){
     const b=s.blob.type&&s.blob.type.startsWith('audio/')?s.blob:new Blob([s.blob],{type:'audio/mpeg'});
     au.src=URL.createObjectURL(b);
+    au.load();
   }else if(s.url){
     au.src=s.url;
   }else return toast('Song unavailable offline');
-  if(oldSrc&&oldSrc.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(oldSrc),1000);
+  if(oldSrc&&oldSrc.startsWith('blob:'))setTimeout(()=>URL.revokeObjectURL(oldSrc),1500);
   au.playbackRate=speed;
-  if(go)au.play().catch(err=>{
-    if(err&&err.name==='AbortError')return;
-    if(err&&err.name==='NotAllowedError')return toast('Tap play to start');
-    toast(s.blob?'Audio error — tap play again':'Not cached offline — check connection');
-  });
-  meta();ui();render(true);
+  if(go){
+    const tryPlay=()=>au.play().catch(err=>{
+      if(err&&err.name==='AbortError')return;
+      if(err&&err.name==='NotAllowedError')return toast('Tap play to start');
+      if(au.readyState<2){au.oncanplay=()=>{au.oncanplay=null;au.play().catch(()=>{})};return}
+      toast(s.blob?'Audio error — tap play again':'Not cached offline — check connection');
+    });
+    tryPlay();
+  }
+  try{meta()}catch{}
+  ui();render(true);
 }
 function next(auto){
   if(!queue.length)return;
@@ -225,6 +233,7 @@ function next(auto){
   load(true);
 }
 function prev(){if(!queue.length)return;if(au.currentTime>3){au.currentTime=0;return}if(queue.length===1&&songs.length>1){const all=sortedIds(),idx=all.indexOf(queue[0]);queue=all;qi=idx>=0?idx:0}qi=(qi-1+queue.length)%queue.length;load(true)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ac&&ac.state==='suspended')ac.resume().catch(()=>{})});
 au.onended=()=>next(true);au.onplay=au.onpause=()=>ui();
 au.onwaiting=()=>{if(cur&&!cur.blob)toast('Buffering...')};
 au.onplaying=()=>{errStreak=0;ui()};
